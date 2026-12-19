@@ -89,7 +89,6 @@ transform = Transform3D(-8.388657e-09, -9.713642e-09, -0.11111114, -9.713642e-09
 
 [node name="Cube" type="MeshInstance3D" parent="Pistol" unique_id=702709408]
 mesh = SubResource("ArrayMesh_50glp")
-skeleton = NodePath("")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Pistol" unique_id=1212649508]
 libraries/ = SubResource("AnimationLibrary_jw32o")

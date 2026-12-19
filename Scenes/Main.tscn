@@ -262,14 +262,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.9427867, 0)
 [node name="mazebase" type="MeshInstance3D" parent="Maze" unique_id=419142992]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
 mesh = SubResource("ArrayMesh_pbw6q")
-skeleton = NodePath("")
 surface_material_override/0 = SubResource("StandardMaterial3D_v1gob")
 
 [node name="roof" type="MeshInstance3D" parent="Maze" unique_id=1511427614]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.457, 0)
 visible = false
 mesh = SubResource("ArrayMesh_jw32o")
-skeleton = NodePath("")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Maze" unique_id=1078274162]
 visible = false
@@ -299,7 +297,6 @@ collision_layer = 2
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Maze/Door/DoorR" unique_id=411853560]
 mesh = SubResource("BoxMesh_pbw6q")
-skeleton = NodePath("")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Maze/Door/DoorR" unique_id=1066508170]
 shape = SubResource("BoxShape3D_v1gob")
@@ -310,7 +307,6 @@ collision_layer = 2
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Maze/Door/DoorL" unique_id=688877395]
 mesh = SubResource("BoxMesh_pbw6q")
-skeleton = NodePath("")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Maze/Door/DoorL" unique_id=1478818161]
 shape = SubResource("BoxShape3D_v1gob")
