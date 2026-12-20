@@ -153,7 +153,7 @@ func _remove_player_from_game(id: int):
 		return
 	
 	# Free the node and cleanup
-	players[id].queue_free()
+		players[id].queue_free()
 	if players.has(id):
 		players.erase(id)
 
