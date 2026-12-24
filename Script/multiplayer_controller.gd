@@ -1,5 +1,4 @@
 extends CharacterBody3D
-
 # Player nodes
 @onready var neck: Node3D = $Neck
 @onready var head: Node3D = $Neck/Head
@@ -8,26 +7,44 @@ extends CharacterBody3D
 @onready var ray_cast_3d: RayCast3D = $RayCast3D # Used to check for ceiling when uncrouching
 @onready var camera_3d: Camera3D = $Neck/Head/Eyes/Camera3D
 @onready var eyes: Node3D = $Neck/Head/Eyes
-@onready var body_mesh: MeshInstance3D = $littleguyywithlb/Armature/Skeleton3D/body
-@onready var head_mesh: MeshInstance3D = $littleguyywithlb/Armature/Skeleton3D/head
-@onready var ik_target: Node3D = $IK_Target
-@onready var right_arm_ik: SkeletonIK3D = $littleguyywithlb/Armature/Skeleton3D/RightArm_IK
-@onready var skeleton: Skeleton3D = $littleguyywithlb/Armature/Skeleton3D
+@onready var player_animation: AnimationTree = $AnimationTree
+@onready var animation_state_machine = player_animation["parameters/AnimationNodeStateMachine/playback"]
 @onready var player_synchronizer: MultiplayerSynchronizer = $PlayerSynchronizer
-@onready var flashlight: SpotLight3D = $littleguyywithlb/Armature/Skeleton3D/RightHandAttachment/Flashlight/SpotLight3D
-@onready var light_bulb: MeshInstance3D = $littleguyywithlb/Armature/Skeleton3D/RightHandAttachment/Flashlight/SpotLight3D/LightBulb
+@onready var ik_target: Node3D = $IK_Target
+@onready var skeleton: Skeleton3D = $PlayerModel/Armature/Skeleton3D
+@onready var body_mesh: MeshInstance3D = skeleton.get_node("body")
+@onready var head_mesh: MeshInstance3D = skeleton.get_node("head")
+@onready var right_arm_ik: SkeletonIK3D = skeleton.get_node("RightArm_IK")
+@onready var items: Node3D = skeleton.get_node("RightHandAttachment/Items")
+@onready var pistol_ref: Node3D = skeleton.get_node("RightHandAttachment/Pistol")
+@onready var flashlight_ref: Node3D = skeleton.get_node("RightHandAttachment/Flashlight")
+
+# 2D Nodes
 @onready var pause_menu: Control = $PauseMenu
+@onready var player_hud: Control = $PlayerHUD
+@onready var item_1_highlight_hud: ColorRect = player_hud.get_node("Item1HUD/Item1HighlightHUD")
+@onready var item_2_highlight_hud: ColorRect = player_hud.get_node("Item2HUD/Item2HighlightHUD")
+@onready var item_3_highlight_hud: ColorRect = player_hud.get_node("Item3HUD/Item3HighlightHUD")
 
+var highlight_huds = []
 
-@export var player_materials = [
+var player_materials = [
 preload("uid://van6okct3p66"),  #blue player material
 preload("uid://fwb3q3xqa28w"),  #red player material
 preload("uid://cmex25x32muqy"), #green head material
 preload("uid://cc1v0vsokxj40"), #light blue head material
 preload("uid://b4cpqxwmwox0a"), #orange head material
-preload("uid://cqgryetal08l"),   #yellow head material
-preload("uid://fwb3q3xqa28w")  #red player material
+preload("uid://cqgryetal08l"),  #yellow head material
+preload("uid://fwb3q3xqa28w")   #red player material
 ]
+
+var flashlight_scene = preload("res://Scenes/flashlight_item.tscn")
+var pistol_scene = preload("res://Scenes/pistol_item.tscn")
+
+var item_scenes = {
+	"Pistol": pistol_scene,
+	"Flashlight": flashlight_scene
+}
 
 # Speed Vars
 var current_speed = 5.0
@@ -36,7 +53,7 @@ var current_speed = 5.0
 @export var crouching_speed = 3.0
 @export var mouse_sens = 0.4
 var lerp_speed = 25
-var crouch_lerp_speed = 10
+var crouch_lerp_speed = 8
 var free_look_lerp_speed = 10
 var slide_free_look_lerp_speed = 10
 var head_bobbing_lerp_speed = 10
@@ -45,6 +62,7 @@ var head_bobbing_lerp_speed = 10
 const jump_velocity = 6.5
 var direction = Vector3()
 var crouching_depth = -0.5
+var crouchind_forward_depth = -0.3
 var free_look_tilt_amount = 10
 
 #States
@@ -95,7 +113,11 @@ var is_paused = false
 	set(role):
 		role_properties = role
 
-		
+@export var player_health: int:
+	set(health):
+		player_health = health
+		if health == 0:
+			rpc("_sync_material_change", 1)
 
 @export var material_index: int = 0:
 	set(value):
@@ -108,11 +130,33 @@ var is_paused = false
 			else:
 				_apply_material_change(head_mesh)
 
+var flashlight: Node3D
+var pistol: Node3D
+var items_equipped = []
+var item_properties = {}
+# Tracks the previously active item slot index to hide its highlight on switch
+var last_item_index = 0
+# Active item slot index; setter handles visibility toggling and HUD highlight updates
+var equipped_item_index: int = 0:
+	set(index):
+		equipped_item_index = index
+		# Hide the previously equipped item and remove its HUD highlight
+		var item_node = items.get_node(NodePath(items_equipped[last_item_index]))
+		highlight_huds[last_item_index].visible = false
+		_sync_item_change.rpc(str(item_node.name), false)
+		# Show the newly selected item and activate its HUD highlight
+		item_node = items.get_node(NodePath(items_equipped[index]))
+		highlight_huds[index].visible = true
+		_sync_item_change.rpc(str(item_node.name), true)
+		last_item_index = index
+
 func _ready() -> void:
+	pause_menu.visible = false
+	
 	if is_multiplayer_authority():
+		player_hud.visible = true
 		camera_3d.current = true
 		head_mesh.visible = false # Hide own head to prevent clipping into camera
-		pause_menu.visible = false
 		self.set_collision_mask_value(1, false)
 		_set_spawn_location(role_properties["role_group"], role_properties["player_spawn_index"])
 	
@@ -126,13 +170,26 @@ func _ready() -> void:
 		
 	# Disable input processing for puppets (other players)
 	if not is_multiplayer_authority():
+		player_hud.visible = false
 		player_synchronizer.synchronized.connect(_update_ik_pose)
 		set_process_unhandled_input(false)
 	await get_tree().process_frame
 	rpc("_sync_material_change", role_properties["body_material"])
 	rpc("_sync_material_change", role_properties["head_material"])
+	
+	if role_properties.has("item_1"):
+		var item_node = item_scenes[role_properties["item_1"]].instantiate().get_node(role_properties["item_1"]).duplicate()
+		items.add_child(item_node)
+	\
+	highlight_huds = [
+		item_1_highlight_hud,
+		item_2_highlight_hud,
+		item_3_highlight_hud
+		]
 
 func _process(_delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer(): return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
 	if is_multiplayer_authority():
 		# Update the ik position every other frame
 		ik_update_counter += 1
@@ -141,10 +198,12 @@ func _process(_delta: float) -> void:
 			_update_ik_pose()
 
 func _physics_process(delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer(): return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
 	if not is_multiplayer_authority(): return
 	
 	var input_dir = Input.get_vector("Left", "Right", "Forward", "Backward")
-
+	
 	if velocity.y < 0:
 		is_rising = true
 	else:
@@ -167,6 +226,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("Crouch") || sliding:
 		current_speed = crouching_speed
 		head.position.y = lerp(head.position.y, crouching_depth, delta * crouch_lerp_speed)
+		# Only move head forward if crouching
+		if not sliding:
+			head.position.z = lerp(head.position.z, crouchind_forward_depth, delta * crouch_lerp_speed)
 		standing_cs.disabled = true
 		crouching_cs.disabled = false
 		
@@ -186,7 +248,7 @@ func _physics_process(delta: float) -> void:
 		standing_cs.disabled = false
 		crouching_cs.disabled = true
 		head.position.y = lerp(head.position.y, 0.0, delta * lerp_speed)
-		
+		head.position.z = lerp(head.position.z, 0.0, delta * lerp_speed)
 		if Input.is_action_pressed("Sprint"):
 			current_speed = sprinting_speed
 			walking = false
@@ -203,7 +265,7 @@ func _physics_process(delta: float) -> void:
 		free_looking = true
 		if sliding:
 			# Tilt camera during slide
-			camera_3d.rotation.z = lerp(camera_3d.rotation.z,-deg_to_rad(7.0), delta * slide_free_look_lerp_speed)	
+			camera_3d.rotation.z = lerp(camera_3d.rotation.z,-deg_to_rad(7.0), delta * slide_free_look_lerp_speed)
 		else:
 			# Tilt based on neck rotation
 			camera_3d.rotation.z = -deg_to_rad(neck.rotation.y * free_look_tilt_amount)
@@ -213,14 +275,7 @@ func _physics_process(delta: float) -> void:
 		neck.rotation.y = lerp(neck.rotation.y, 0.0, delta * free_look_lerp_speed)
 		camera_3d.rotation.z = lerp(neck.rotation.z, 0.0, delta * free_look_lerp_speed)
 
-	if sliding:
-		slide_timer -= delta
-		if slide_timer <= 0:
-			sliding = false
-			free_looking = false
-		# Manual cancel
-		if slide_timer <= slide_timer_max * 0.65 && Input.is_action_just_pressed("Player Controls"):
-			sliding = false
+
 	
 	# Handle Headbobbing
 	if sprinting:
@@ -259,20 +314,53 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0, current_speed)
 		velocity.z = move_toward(velocity.z, 0, current_speed)
-	
+		
+	if sliding:
+		slide_timer -= delta
+		if slide_timer <= 0:
+			sliding = false
+			free_looking = false
+			_sync_player_animation.rpc("Slide End Animation")
+		# Manual cancel
+		if slide_timer <= slide_timer_max * 0.65 && Input.is_action_just_pressed("Player Controls"):
+			sliding = false
+			_sync_player_animation.rpc("Slide End Animation")
 	# Handle animation
-	#if walking && input_dir != Vector2.ZERO:
-		#animation_player.play("Walk",-1,2)
-	#if sprinting && input_dir != Vector2.ZERO:
-		#animation_player.play("Walk",-1,3.25)
+	if not crouching:
+		if walking && input_dir != Vector2.ZERO:
+			_sync_player_animation.rpc("Walk Animation")
+		else:
+			_sync_player_animation.rpc("Idle")
+		if sprinting && input_dir != Vector2.ZERO:
+			_sync_player_animation.rpc("Run Animation")
+	elif crouching and not sliding:
+		if input_dir != Vector2.ZERO:
+			_sync_player_animation.rpc("Crouchwalk Animation")
+		else:
+			_sync_player_animation.rpc("Crouch Idle")
+			
+	# Debug to see what animation is playing
+	#print(animation_state_machine.get_current_node())
+	
 	if not is_paused:
 		move_and_slide()
 
-func _unhandled_input(event: InputEvent) -> void:	 
+func _unhandled_input(event: InputEvent) -> void:
+	if not multiplayer.has_multiplayer_peer(): return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
 	if not is_multiplayer_authority(): return
-		  
+	if is_paused: return
+	  
+	if event.is_action_pressed("Crouch") && sprinting:
+		_sync_player_animation.rpc("Sliding Animation")
+	
+	if event.is_action_pressed("Crouch") && not sprinting:
+		_sync_player_animation.rpc("Crouch Idle")
+	if event.is_action_released("Crouch"):
+		_sync_player_animation.rpc("Idle")
+	
 	# Mouse looking logic
-	if event is InputEventMouseMotion and not is_paused:
+	if event is InputEventMouseMotion:
 		if free_looking:
 			neck.rotate_y(deg_to_rad(-event.relative.x * mouse_sens))
 			neck.rotation.y = clamp(neck.rotation.y,deg_to_rad(-120), deg_to_rad(120))
@@ -283,19 +371,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			head.rotation.x = clamp(head.rotation.x,deg_to_rad(-45), deg_to_rad(65))
 	
 	# Toggle Flashlight
-	if event.is_action_pressed("Flashlight") and not is_paused:
-		if flashlight.light_energy > 0:
-			light_bulb.visible = false
-			flashlight.light_energy = 0
+	if event.is_action_pressed("Flashlight") and items_equipped.has("Flashlight"):
+		if flashlight.visible:
+			if item_properties["Flashlight Light"].light_energy > 0:
+				_sync_item_change.rpc("Light Bulb", false)
+				_sync_item_change.rpc("Flashlight Light", 0)
+			else:
+				_sync_item_change.rpc("Light Bulb", true)
+				_sync_item_change.rpc("Flashlight Light", 1.5)
+	
+	if event.is_action_pressed("Scroll Down"):
+		if items_equipped.size() < 2: return
+		if equipped_item_index == 0:
+			equipped_item_index = items_equipped.size() - 1
 		else:
-			light_bulb.visible = true
-			flashlight.light_energy = 1
-
+			equipped_item_index -= 1
+	
+	if event.is_action_pressed("Scroll Up"):
+		if items_equipped.size() < 2: return
+		if equipped_item_index == items_equipped.size() - 1:
+			equipped_item_index = 0
+		else:
+			equipped_item_index += 1
+	
+	if event.is_action_pressed("Equip One"):
+		if items_equipped.size() < 1: return
+		equipped_item_index = 0
+	
+	if event.is_action_pressed("Equip Two"):
+		if items_equipped.size() < 2: return
+		equipped_item_index = 1
+	
+	if event.is_action_pressed("Equip Three"):
+		if items_equipped.size() < 3: return
+		equipped_item_index = 2
+	
+	if event.is_action_pressed("Shoot"):
+		_sync_player_animation.rpc("Shoot")
 	# Pause Menu
 	if event.is_action_pressed("ui_cancel"):
-		is_paused = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		pause_menu.visible = true
+		if is_paused:
+			_on_resume_button_pressed()
+		else:
+			player_hud.visible = false
+			is_paused = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			pause_menu.visible = true
 
 # Updates the arm IK to point toward where the camera is looking
 func _update_ik_pose():
@@ -324,18 +445,33 @@ func _update_ik_pose():
 	if not free_looking:
 		ik_target.global_transform = Transform3D(cam_transform.basis, hand_target_pos)
 
-
 func _on_exit_button_pressed() -> void:
-	get_tree().quit()
+	if not is_multiplayer_authority(): return
+	else:
+		print(multiplayer.get_unique_id())
+		if multiplayer.get_unique_id() == 1:
+			MultiplayerManager.rpc("_remove_player_request", "quit")
+		else:
+			get_tree().quit()
 
 func _on_resume_button_pressed() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	pause_menu.visible = false
+	player_hud.visible = true
 	is_paused = false
 
 func _on_start_screen_button_pressed() -> void:
-	MultiplayerManager.rpc("_remove_player_request")
-	get_tree().change_scene_to_file("res://Scenes/start_screen.tscn")
+	player_synchronizer.process_mode = Node.PROCESS_MODE_DISABLED
+	MultiplayerManager.rpc("_remove_player_request", "leave")
+
+@rpc("any_peer", "call_local")
+func _sync_player_animation(animation: String):
+	if animation == "Shoot":
+		player_animation["parameters/OneShot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+		if items_equipped.has("Pistol"):
+			pistol.get_node("AnimationPlayer").play("Shoot Pistol")
+	else:
+		animation_state_machine.travel(animation)
 
 @rpc("any_peer","call_local","reliable")
 func _sync_material_change(new_index: int):
@@ -344,6 +480,13 @@ func _sync_material_change(new_index: int):
 		_apply_material_change(body_mesh)
 	else:
 		_apply_material_change(head_mesh)
+
+@rpc("any_peer","call_local","reliable")
+func _sync_item_change(item, state):
+	if item == "Flashlight Light":
+		item_properties[item].light_energy = state
+	else:
+		item_properties[item].visible = state
 
 func _apply_material_change(mesh):
 	mesh.set_surface_override_material(0, player_materials[material_index])
@@ -361,3 +504,29 @@ func _set_spawn_location(group: String, index: int):
 	var spawn_point_set = spawn_points[group]
 	self.global_position = spawn_point_set[index].global_position
 	self.set_collision_mask_value(1, true)
+
+func _on_items_child_entered_tree(node: Node) -> void:
+	items_equipped.append(node.name)
+	item_1_highlight_hud.visible = true
+	if node.name == "Flashlight":
+		flashlight = items.get_node("Flashlight")
+		item_properties["Flashlight"] = flashlight
+		item_properties["Flashlight Light"] = flashlight.get_node("SpotLight3D")
+		item_properties["Light Bulb"] = flashlight.get_node("SpotLight3D/LightBulb")
+		_item_equipped(node, flashlight_ref)
+		player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node("FlashlightTextureHUD").visible = true
+		
+	elif node.name == "Pistol":
+		pistol = items.get_node("Pistol")
+		item_properties["Pistol"] = pistol
+		_item_equipped(node, pistol_ref)
+		player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node("PistolTextureHUD").visible = true
+
+func _item_equipped(node, item):
+	if items_equipped.size() == 1:
+		node.visible = true
+	else:
+		node.visible = false
+	node.transform = item.transform
+	print("%s Equipped" % node.name)
+	

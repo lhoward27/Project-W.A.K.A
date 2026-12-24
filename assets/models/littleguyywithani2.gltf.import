@@ -1,21 +1,24 @@
 [remap]
 
-importer="scene"
+importer="animation_library"
 importer_version=1
-type="PackedScene"
-uid="uid://qklqckvte3wg"
-path="res://.godot/imported/littleguy.glb-25cac59542d9a3633ede24b2718a3a57.scn"
+type="AnimationLibrary"
+uid="uid://3tanr6ebyrqx"
+path="res://.godot/imported/littleguyywithani2.gltf-ada7b5b51ceb3f9e446b926c78240cc4.res"
 
 [deps]
 
-source_file="res://assets/models/littleguy.glb"
-dest_files=["res://.godot/imported/littleguy.glb-25cac59542d9a3633ede24b2718a3a57.scn"]
+source_file="res://assets/models/littleguyywithani2.gltf"
+dest_files=["res://.godot/imported/littleguyywithani2.gltf-ada7b5b51ceb3f9e446b926c78240cc4.res"]
 
 [params]
 
 nodes/root_type=""
 nodes/root_name=""
 nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
 nodes/apply_root_scale=true
 nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
@@ -40,3 +43,4 @@ materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

@@ -14,8 +14,16 @@ const MAX_DECALS: int = 30
 # Oldest decals are at index 0 → newest at the end
 var active_decals: Array[Node] = []
 
+@onready var player = get_node("../../../../")
+var pistol
+
 # How far the ray should travel when checking for hits (in units)
 var ray_range: float = 2000.0
+
+var intersection_name
+
+# Get array of all players spawned by the server
+var spawned_players = MultiplayerManager.players.keys()
 
 # User input handler
 func _input(event: InputEvent) -> void:
@@ -25,6 +33,10 @@ func _input(event: InputEvent) -> void:
 
 # Main function: shoots a ray from the center of the screen and places a decal where it hits
 func get_camera_collision() -> void:
+	pistol = player.pistol
+	if pistol == null: return
+	
+	if not pistol.visible or not is_multiplayer_authority(): return
 	# Get the center of the current viewport
 	var center: Vector2 = get_viewport().get_size() / 2.0
 	
@@ -39,6 +51,7 @@ func get_camera_collision() -> void:
 	# Get direct access to the physics world and cast the ray
 	var space_state = get_world_3d().direct_space_state
 	var intersection: Dictionary = space_state.intersect_ray(query)
+	intersection_name = intersection.collider.name
 	
 	# If nothing was hit (ray went into empty space / sky)
 	if intersection.is_empty():
@@ -56,9 +69,15 @@ func get_camera_collision() -> void:
 	var hit_pos: Vector3 = intersection.position
 	var hit_normal: Vector3 = intersection.normal
 	
-	# Add the decal as a child of DecalDump
-	decal_dump.add_child(decal)
 	
+	
+	# If the ray intersects a player, reduce their health by one
+	if spawned_players.has(str(intersection_name).to_int()):
+		_damage_enemy.rpc(str(intersection_name).to_int(), decal)
+	else:
+		# Add the decal as a child of DecalDump
+		decal_dump.add_child(decal)
+		
 	# Move decal exactly to the hit point
 	decal.global_position = hit_pos
 	
@@ -82,7 +101,16 @@ func get_camera_collision() -> void:
 	# Add our brand-new decal to the end of the tracking array
 	active_decals.append(decal)
 	
+
 	# Optional debug output — shows current number of managed decals
 	# print("Active decals now: ", active_decals.size())
 	# print("Hit object: ", intersection.collider.name)
 	# print(intersection)
+
+@rpc("any_peer", "call_local")
+func _damage_enemy(enemy, decal):
+	_get_enemy_node(enemy).add_child(decal)
+	MultiplayerManager.players[enemy].player_health -= 1
+
+func _get_enemy_node(enemy):
+	return get_tree().current_scene.get_node("Players").get_node(str(enemy)).get_node("PlayerModel/Armature/Skeleton3D/PlayerDecalDump")
