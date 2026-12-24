@@ -16,8 +16,9 @@ extends CharacterBody3D
 @onready var head_mesh: MeshInstance3D = skeleton.get_node("head")
 @onready var right_arm_ik: SkeletonIK3D = skeleton.get_node("RightArm_IK")
 @onready var items: Node3D = skeleton.get_node("RightHandAttachment/Items")
-@onready var pistol_ref: Node3D = skeleton.get_node("RightHandAttachment/Pistol")
 @onready var flashlight_ref: Node3D = skeleton.get_node("RightHandAttachment/Flashlight")
+@onready var pistol_ref: Node3D =  skeleton.get_node("RightHandAttachment/Pistol")
+@onready var item_checker: RayCast3D = $Neck/Head/Eyes/RayCast3D
 
 # 2D Nodes
 @onready var pause_menu: Control = $PauseMenu
@@ -25,8 +26,27 @@ extends CharacterBody3D
 @onready var item_1_highlight_hud: ColorRect = player_hud.get_node("Item1HUD/Item1HighlightHUD")
 @onready var item_2_highlight_hud: ColorRect = player_hud.get_node("Item2HUD/Item2HighlightHUD")
 @onready var item_3_highlight_hud: ColorRect = player_hud.get_node("Item3HUD/Item3HighlightHUD")
+@onready var equip_hud: ColorRect = $PlayerHUD/EquipHUD
 
-var highlight_huds = []
+
+class PistolItem:
+	var icon = "PistolTextureHUD"
+	var node: Node3D
+
+class FlashlightItem:
+	var icon = "FlashlightTextureHUD"
+	var node: Node3D
+	var light: SpotLight3D
+	var light_bulb: MeshInstance3D
+
+@onready var flashlight = FlashlightItem.new()
+@onready var pistol = PistolItem.new()
+
+@onready var highlight_huds = [
+		item_1_highlight_hud,
+		item_2_highlight_hud,
+		item_3_highlight_hud
+		]
 
 var player_materials = [
 preload("uid://van6okct3p66"),  #blue player material
@@ -130,25 +150,44 @@ var is_paused = false
 			else:
 				_apply_material_change(head_mesh)
 
-var flashlight: Node3D
-var pistol: Node3D
+#var flashlight: Node3D
+#var pistol: Node3D
 var items_equipped = []
-var item_properties = {}
+#var item_properties = {}
+
+const max_equipment = 3
+var equipment_slots: Dictionary
+var equipment_slot_keys: Array
+var equipment_slot_properties: Dictionary = {
+	"Item": null,
+	"Highlight": null,
+	"Display": null
+}
 # Tracks the previously active item slot index to hide its highlight on switch
 var last_item_index = 0
 # Active item slot index; setter handles visibility toggling and HUD highlight updates
 var equipped_item_index: int = 0:
 	set(index):
+		prints("index", index, "last", last_item_index)
+		var item_node
 		equipped_item_index = index
+		
 		# Hide the previously equipped item and remove its HUD highlight
-		var item_node = items.get_node(NodePath(items_equipped[last_item_index]))
-		highlight_huds[last_item_index].visible = false
-		_sync_item_change.rpc(str(item_node.name), false)
+		if equipment_slots[equipment_slot_keys.get(last_item_index)]["Item"] != null:
+			item_node = items.get_node_or_null(NodePath(equipment_slots[equipment_slot_keys.get(last_item_index)]["Item"].name)).name
+			_sync_item_change.rpc(item_node, false, last_item_index)
+		equipment_slots[equipment_slot_keys.get(last_item_index)]["Highlight"].visible = false
+		#if item_node != null:
+		#	_sync_item_change.rpc(item_node, false, last_item_index)
 		# Show the newly selected item and activate its HUD highlight
-		item_node = items.get_node(NodePath(items_equipped[index]))
-		highlight_huds[index].visible = true
-		_sync_item_change.rpc(str(item_node.name), true)
+		if equipment_slots[equipment_slot_keys.get(index)]["Item"] != null:
+			item_node = items.get_node_or_null(NodePath(equipment_slots[equipment_slot_keys.get(index)]["Item"].name)).name
+			_sync_item_change.rpc(item_node, true, index)
+		equipment_slots[equipment_slot_keys.get(index)]["Highlight"].visible = true
+		#if item_node != null:
+		#	_sync_item_change.rpc(item_node, true, index)
 		last_item_index = index
+		
 
 func _ready() -> void:
 	pause_menu.visible = false
@@ -157,17 +196,10 @@ func _ready() -> void:
 		player_hud.visible = true
 		camera_3d.current = true
 		head_mesh.visible = false # Hide own head to prevent clipping into camera
+		equip_hud.visible = false
 		self.set_collision_mask_value(1, false)
 		_set_spawn_location(role_properties["role_group"], role_properties["player_spawn_index"])
 	
-	# Initialize IK for arm aiming
-	right_arm_ik.start()
-	shoulder_bone_id = skeleton.find_bone("shoulder.L.001")
-	if shoulder_bone_id != -1:
-		is_ik_initialized = true
-	else:
-		push_warning("IK Bone not found")
-		
 	# Disable input processing for puppets (other players)
 	if not is_multiplayer_authority():
 		player_hud.visible = false
@@ -177,16 +209,27 @@ func _ready() -> void:
 	rpc("_sync_material_change", role_properties["body_material"])
 	rpc("_sync_material_change", role_properties["head_material"])
 	
+	for index in range(max_equipment):
+		var equipment = equipment_slot_properties.duplicate()
+		equipment["Highlight"] = highlight_huds[index]
+		equipment_slots["Slot%s" %(index+1)] = equipment
+	
 	if role_properties.has("item_1"):
 		var item_node = item_scenes[role_properties["item_1"]].instantiate().get_node(role_properties["item_1"]).duplicate()
 		items.add_child(item_node)
-	\
-	highlight_huds = [
-		item_1_highlight_hud,
-		item_2_highlight_hud,
-		item_3_highlight_hud
-		]
+	
+	# Initialize IK for arm aiming
+	right_arm_ik.start()
+	shoulder_bone_id = skeleton.find_bone("shoulder.L.001")
+	if shoulder_bone_id != -1:
+		is_ik_initialized = true
+	else:
+		push_warning("IK Bone not found")
+	
+	
 
+	#print(equipment_slots)
+	
 func _process(_delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer(): return
 	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
@@ -196,6 +239,18 @@ func _process(_delta: float) -> void:
 		if ik_update_counter >= IK_UPDATE_INTERVAL:
 			ik_update_counter = 0
 			_update_ik_pose()
+		
+		#Checks if raycast is colliding with an item in the world
+		#Runs function to equip
+		if item_checker.is_colliding():
+			equip_hud.visible = true
+			if Input.is_action_just_pressed("Equip Item"):
+				_item_check(item_checker.get_collider().name)
+		else:
+			equip_hud.visible = false
+	
+	
+
 
 func _physics_process(delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer(): return
@@ -371,39 +426,40 @@ func _unhandled_input(event: InputEvent) -> void:
 			head.rotation.x = clamp(head.rotation.x,deg_to_rad(-45), deg_to_rad(65))
 	
 	# Toggle Flashlight
-	if event.is_action_pressed("Flashlight") and items_equipped.has("Flashlight"):
-		if flashlight.visible:
-			if item_properties["Flashlight Light"].light_energy > 0:
-				_sync_item_change.rpc("Light Bulb", false)
-				_sync_item_change.rpc("Flashlight Light", 0)
+	if event.is_action_pressed("Flashlight") and items.get_children().has(flashlight.node):
+		if flashlight.node.visible:
+			if flashlight.light_bulb.visible:
+				_sync_item_change.rpc(flashlight.light_bulb.name, false, equipped_item_index)
+				_sync_item_change.rpc(flashlight.light.name, 0, equipped_item_index)
 			else:
-				_sync_item_change.rpc("Light Bulb", true)
-				_sync_item_change.rpc("Flashlight Light", 1.5)
+				_sync_item_change.rpc(flashlight.light_bulb.name, true, equipped_item_index)
+				_sync_item_change.rpc(flashlight.light.name, 1.5, equipped_item_index)
 	
 	if event.is_action_pressed("Scroll Down"):
-		if items_equipped.size() < 2: return
-		if equipped_item_index == 0:
-			equipped_item_index = items_equipped.size() - 1
-		else:
-			equipped_item_index -= 1
-	
-	if event.is_action_pressed("Scroll Up"):
-		if items_equipped.size() < 2: return
-		if equipped_item_index == items_equipped.size() - 1:
+		#if items_equipped.size() < 2: return
+		if equipped_item_index == equipment_slots.size() - 1:
 			equipped_item_index = 0
 		else:
 			equipped_item_index += 1
 	
+	if event.is_action_pressed("Scroll Up"):
+		#if items_equipped.size() < 2: return
+		if equipped_item_index == 0:
+			equipped_item_index = equipment_slots.size() - 1
+		else:
+			equipped_item_index -= 1
+
+	
 	if event.is_action_pressed("Equip One"):
-		if items_equipped.size() < 1: return
+		#if items_equipped.size() < 1: return
 		equipped_item_index = 0
 	
 	if event.is_action_pressed("Equip Two"):
-		if items_equipped.size() < 2: return
+		#if items_equipped.size() < 2: return
 		equipped_item_index = 1
 	
 	if event.is_action_pressed("Equip Three"):
-		if items_equipped.size() < 3: return
+		#if items_equipped.size() < 3: return
 		equipped_item_index = 2
 	
 	if event.is_action_pressed("Shoot"):
@@ -417,12 +473,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			is_paused = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			pause_menu.visible = true
+			
+	#if event.is_action_pressed("Drop Item"):
+	#	_drop_item(items_equipped[equipped_item_index])
 
 # Updates the arm IK to point toward where the camera is looking
 func _update_ik_pose():
 	if not is_ik_initialized:
 		return
-		
 	var space_state = get_world_3d().direct_space_state
 	var cam_transform = camera_3d.global_transform
 	
@@ -468,8 +526,8 @@ func _on_start_screen_button_pressed() -> void:
 func _sync_player_animation(animation: String):
 	if animation == "Shoot":
 		player_animation["parameters/OneShot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
-		if items_equipped.has("Pistol"):
-			pistol.get_node("AnimationPlayer").play("Shoot Pistol")
+		if items.get_children().has(pistol.node):
+			pistol.node.get_node("AnimationPlayer").play("Shoot Pistol")
 	else:
 		animation_state_machine.travel(animation)
 
@@ -482,11 +540,20 @@ func _sync_material_change(new_index: int):
 		_apply_material_change(head_mesh)
 
 @rpc("any_peer","call_local","reliable")
-func _sync_item_change(item, state):
-	if item == "Flashlight Light":
-		item_properties[item].light_energy = state
+func _sync_item_change(item, state, slot):
+	#print(item)
+	if flashlight.node != null && item.to_lower().contains("light"):
+		
+		
+		if item == flashlight.light.name:
+			prints(item, state)
+			flashlight.light.light_energy = state
+		elif item == flashlight.light_bulb.name:
+			flashlight.light_bulb.visible = state
+		else:
+			equipment_slots[equipment_slot_keys.get(slot)]["Item"].visible = state
 	else:
-		item_properties[item].visible = state
+		equipment_slots[equipment_slot_keys.get(slot)]["Item"].visible = state
 
 func _apply_material_change(mesh):
 	mesh.set_surface_override_material(0, player_materials[material_index])
@@ -494,7 +561,7 @@ func _apply_material_change(mesh):
 func _set_spawn_location(group: String, index: int):
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var spawn_point_nodes = {
-		"survivors": get_tree().current_scene.get_node("SpawnPoints"),
+		"survivors": get_tree().current_scene.get_node("Elevator/SpawnPoints"),
 		"waka": get_tree().current_scene.get_node("WAKASpawnPoints")
 	}
 	var spawn_points = {
@@ -506,27 +573,60 @@ func _set_spawn_location(group: String, index: int):
 	self.set_collision_mask_value(1, true)
 
 func _on_items_child_entered_tree(node: Node) -> void:
-	items_equipped.append(node.name)
+	#items_equipped.append(node.name)
 	item_1_highlight_hud.visible = true
+	
 	if node.name == "Flashlight":
-		flashlight = items.get_node("Flashlight")
-		item_properties["Flashlight"] = flashlight
-		item_properties["Flashlight Light"] = flashlight.get_node("SpotLight3D")
-		item_properties["Light Bulb"] = flashlight.get_node("SpotLight3D/LightBulb")
-		_item_equipped(node, flashlight_ref)
-		player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node("FlashlightTextureHUD").visible = true
+		flashlight.node = items.get_node("Flashlight")
+		flashlight.light = flashlight.node.get_node("SpotLight3D")
+		flashlight.light_bulb = flashlight.node.get_node("SpotLight3D/LightBulb")
+		_item_equipped(flashlight, flashlight_ref)
+		
+		#equipment_slot_properties["Flashlight"] = flashlight
+		#equipment_slot_properties["Flashlight Light"] = flashlight.get_node("SpotLight3D")
+		#equipment_slot_properties["Light Bulb"] = flashlight.get_node("SpotLight3D/LightBulb")
+		#player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node(flashlight.icon).visible = true
 		
 	elif node.name == "Pistol":
-		pistol = items.get_node("Pistol")
-		item_properties["Pistol"] = pistol
-		_item_equipped(node, pistol_ref)
-		player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node("PistolTextureHUD").visible = true
+		pistol.node = items.get_node("Pistol")
+		#equipment_slot_properties["Slot1"]["Item"] = pistol
+		_item_equipped(pistol, pistol_ref)
+		#player_hud.get_node("Item%sHUD" % items_equipped.size()).get_node("PistolTextureHUD").visible = true
 
-func _item_equipped(node, item):
-	if items_equipped.size() == 1:
-		node.visible = true
-	else:
-		node.visible = false
-	node.transform = item.transform
-	print("%s Equipped" % node.name)
+
+#Show the first item equipped automatically, hide the next
+func _item_equipped(item_class, reference):
+	var equipment: Dictionary
+	var slot_index = 0
+	for slot in equipment_slots:
+		slot_index += 1
+		if equipment_slots[slot]["Item"] == null:
+			equipment = equipment_slots[slot]
+			break
+	equipment["Item"] = item_class.node
+	#equipment["Highlight"] = highlight_huds[(equipment_slots.size()+1)]
+	equipment["Display"] = player_hud.get_node("Item%sHUD" % slot_index).get_node(item_class.icon)
 	
+	if slot_index == 1:
+		equipment["Item"].visible = true
+	else:
+		equipment["Item"].visible = false
+	#Matches the transform of the equipped item to a reference
+	equipment["Item"].transform = reference.transform
+	equipment["Display"].visible = true
+	print("%s Equipped" % equipment["Item"].name)
+	equipment_slot_keys = equipment_slots.keys()
+	#print(equipment_slots)
+#Checks the name of the item and if its already equipped, returns
+#Otherwise it is added as a child and the world item is freed
+func _item_check(item):
+		var item_type = item.replace("Item", "").replace("2", "")
+		#for node in items.get_children():
+		#	if node.name == item_type: return
+		if items.get_child_count() == 3: return
+		var item_node = item_scenes[item_type].instantiate().get_node(item_type).duplicate()
+		items.add_child(item_node)
+		get_tree().current_scene.get_node("Items").get_node("%s" %item).queue_free()
+	
+func _drop_item(item):
+	items.get_node("%s" %item).queue_free()

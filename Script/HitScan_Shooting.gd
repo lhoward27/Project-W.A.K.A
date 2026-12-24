@@ -36,7 +36,7 @@ func get_camera_collision() -> void:
 	pistol = player.pistol
 	if pistol == null: return
 	
-	if not pistol.visible or not is_multiplayer_authority(): return
+	if not pistol.node.visible or not is_multiplayer_authority(): return
 	# Get the center of the current viewport
 	var center: Vector2 = get_viewport().get_size() / 2.0
 	

@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://d3b2las2qe285" path="res://assets/hdris/kloofendal_48d_partly_cloudy_puresky_2k.hdr" id="2_kln2b"]
 [ext_resource type="PackedScene" uid="uid://c14wadw0s0nt3" path="res://Scenes/flashlight_item.tscn" id="3_kln2b"]
 [ext_resource type="PackedScene" uid="uid://cg1ha6hlvf0lr" path="res://Scenes/pistol_item.tscn" id="4_rgh2o"]
+[ext_resource type="PackedScene" uid="uid://cbgkeeqjk7fiw" path="res://Scenes/lowpolycharacter.tscn" id="5_pbw6q"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_pbw6q"]
 panorama = ExtResource("2_kln2b")
@@ -238,10 +239,47 @@ xfade_time = 0.2
 "states/Door Close/node" = SubResource("AnimationNodeAnimation_idj7w")
 "states/Door Close/position" = Vector2(608, 100)
 "states/Door Open/node" = SubResource("AnimationNodeAnimation_kln2b")
-"states/Door Open/position" = Vector2(392, 100)
-states/Start/position = Vector2(193, 97)
+"states/Door Open/position" = Vector2(395, 100)
+states/Start/position = Vector2(193, 100)
 transitions = ["Door Close", "Door Open", SubResource("AnimationNodeStateMachineTransition_rgh2o"), "Door Open", "Door Close", SubResource("AnimationNodeStateMachineTransition_pbw6q"), "Start", "Door Open", SubResource("AnimationNodeStateMachineTransition_idj7w")]
-graph_offset = Vector2(-231, 0)
+graph_offset = Vector2(-334.94904, 26)
+
+[sub_resource type="Animation" id="Animation_pbw6q"]
+resource_name = "Elevator Start"
+length = 5.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1, 5),
+"transitions": PackedFloat32Array(1, 0.18946418, 1),
+"update": 0,
+"values": [Vector3(3.463, 20, 0), Vector3(3.463, 20, 0), Vector3(3.463, 0.08498371, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_v1gob"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(3.463, 20, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_jw32o"]
+_data = {
+&"Elevator Start": SubResource("Animation_pbw6q"),
+&"RESET": SubResource("Animation_v1gob")
+}
 
 [node name="World" type="Node3D" unique_id=364456515]
 script = ExtResource("1_kln2b")
@@ -260,7 +298,7 @@ shadow_enabled = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.9427867, 0)
 
 [node name="mazebase" type="MeshInstance3D" parent="Maze" unique_id=419142992]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.00020861626, -0.9995458, -0.0005631447)
 mesh = SubResource("ArrayMesh_pbw6q")
 surface_material_override/0 = SubResource("StandardMaterial3D_v1gob")
 
@@ -272,6 +310,7 @@ mesh = SubResource("ArrayMesh_jw32o")
 [node name="StaticBody3D" type="StaticBody3D" parent="Maze" unique_id=1078274162]
 visible = false
 collision_layer = 2
+collision_mask = 5
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Maze/StaticBody3D" unique_id=1834744361]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
@@ -355,32 +394,28 @@ spot_angle = 89.99
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.032011032, 0.005455017)
 mesh = SubResource("BoxMesh_idj7w")
 
+[node name="Table" type="CSGBox3D" parent="Maze" unique_id=364188148]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.826141, 0.500679, -5.122532)
+use_collision = true
+collision_layer = 2
+collision_mask = 9
+size = Vector3(1, 1, 1.8759766)
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Maze/Table" unique_id=2123272737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035888672, 0)
+operation = 2
+size = Vector3(0.8388672, 0.92822266, 1.8876953)
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="Maze/Table" unique_id=1648566367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03668213, 0)
+operation = 2
+size = Vector3(1, 0.928, 1.7131348)
+
 [node name="DecalDump" type="Node3D" parent="." unique_id=17750335]
-
-[node name="Players" type="Node3D" parent="." unique_id=130084441]
-
-[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="Players" unique_id=1448362948]
-_spawnable_scenes = PackedStringArray("uid://dfmmvxqef4b6b")
-spawn_path = NodePath("..")
-spawn_limit = 5
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1603832741]
 libraries/ = SubResource("AnimationLibrary_rgh2o")
 speed_scale = 0.8
-
-[node name="SpawnPoints" type="Node3D" parent="." unique_id=1768558997]
-
-[node name="SpawnLocation1" type="Node3D" parent="SpawnPoints" unique_id=1557541053]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)
-
-[node name="SpawnLocation2" type="Node3D" parent="SpawnPoints" unique_id=695494080]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)
-
-[node name="SpawnLocation3" type="Node3D" parent="SpawnPoints" unique_id=1331033026]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 0)
-
-[node name="SpawnLocation4" type="Node3D" parent="SpawnPoints" unique_id=1880516471]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 0)
 
 [node name="WAKASpawnPoints" type="Node3D" parent="." unique_id=821609028]
 
@@ -403,16 +438,64 @@ anim_player = NodePath("../AnimationPlayer")
 [node name="Items" type="Node3D" parent="." unique_id=754640805]
 
 [node name="FlashlightItem" parent="Items" unique_id=492495518 instance=ExtResource("3_kln2b")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6590714, -1.891193, -3.0760772)
+transform = Transform3D(0.77887577, -0.23720145, -0.58059275, 0.19017807, 0.97146046, -0.1417633, 0.5976494, 0, 0.8017576, 4.4224024, -0.17329735, -6.1887584)
 
 [node name="FlashlightItem2" parent="Items" unique_id=1685177907 instance=ExtResource("3_kln2b")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.186036, -1.891193, -3.0760772)
+transform = Transform3D(-0.33267388, 0, -0.9430419, 0, 1, 0, 0.9430419, 0, -0.33267388, 5.69345, -0.8905138, -5.4223623)
 
-[node name="PistolItem" parent="Items" unique_id=1521869861 instance=ExtResource("4_rgh2o")]
-transform = Transform3D(-4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0, 1, 0, -1.9169307, -3.1485744)
+[node name="PistolItem" parent="Items" unique_id=2030125005 instance=ExtResource("4_rgh2o")]
+transform = Transform3D(0.6790142, 0.30699474, -0.6668537, -0.28403363, 0.947483, 0.14697288, 0.6769524, 0.089612216, 0.7305512, 5.8696804, -0.7849025, -4.8303776)
 
-[node name="PistolItem2" parent="Items" unique_id=1236010774 instance=ExtResource("4_rgh2o")]
-transform = Transform3D(-4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0, 1, -1.5838678, -1.9169307, -3.1485744)
+[node name="PistolItem2" parent="Items" unique_id=1071823672 instance=ExtResource("4_rgh2o")]
+transform = Transform3D(0.5557504, 0.037776146, 0.83049047, -0.2840336, 0.94748294, 0.14697286, -0.78132343, -0.31756744, 0.53729373, 5.7669287, -0.7849025, -4.457138)
+
+[node name="Elevator" type="Node3D" parent="." unique_id=526855774]
+transform = Transform3D(3, 0, 0, 0, 4.3208246, 0, 0, 0, 3, 3.463, 20, 0)
+
+[node name="SpawnPoints" type="Node3D" parent="Elevator" unique_id=1768558997]
+transform = Transform3D(0.33333334, 0, 0, 0, 0.23143731, 0, 0, 0, 0.33333334, 0, -0.121287346, 0)
+
+[node name="SpawnLocation1" type="Node3D" parent="Elevator/SpawnPoints" unique_id=1557541053]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0, -1)
+
+[node name="SpawnLocation2" type="Node3D" parent="Elevator/SpawnPoints" unique_id=695494080]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0, 1)
+
+[node name="SpawnLocation3" type="Node3D" parent="Elevator/SpawnPoints" unique_id=1331033026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0, -1)
+
+[node name="SpawnLocation4" type="Node3D" parent="Elevator/SpawnPoints" unique_id=1880516471]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0, 1)
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Elevator" unique_id=592182860]
+use_collision = true
+collision_layer = 2
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="Elevator/CSGBox3D" unique_id=1957407221]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.068541944)
+operation = 2
+size = Vector3(0.9, 0.9, 1)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Elevator" unique_id=2084753555]
+libraries/ = SubResource("AnimationLibrary_jw32o")
+speed_scale = 4.0
+
+[node name="RemoteTransform3D" type="RemoteTransform3D" parent="Elevator" unique_id=1623544255]
+remote_path = NodePath("../../Players")
+update_rotation = false
+update_scale = false
+
+[node name="Players" type="Node3D" parent="." unique_id=1159815438]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.463, 20, 0)
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="Players" unique_id=221245982]
+_spawnable_scenes = PackedStringArray("uid://dfmmvxqef4b6b")
+spawn_path = NodePath("..")
+spawn_limit = 5
+
+[node name="lowpolycharacter3" parent="." unique_id=298429929 instance=ExtResource("5_pbw6q")]
+transform = Transform3D(0.8187066, 0, 0.5742126, 0, 1.0000001, 0, -0.57421273, 0, 0.8187064, -7.4279995, -1.9153224, -5.995231)
 
 [connection signal="body_entered" from="Maze/Door" to="." method="_on_door_body_entered"]
 [connection signal="body_exited" from="Maze/Door" to="." method="_on_door_body_exited"]
+[connection signal="animation_finished" from="Elevator/AnimationPlayer" to="." method="_on_animation_player_animation_finished"]

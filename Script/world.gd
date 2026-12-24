@@ -7,6 +7,8 @@ extends Node3D
 @onready var access_spotlight_outer: SpotLight3D = $Maze/Door/Keypad2/AccessLight/SpotLight3D
 @onready var flashlight: Node3D = $Items/FlashlightItem/Flashlight
 @onready var pistol: Node3D = $Items/PistolItem/Pistol
+@onready var multiplayer_spawner: MultiplayerSpawner = $Players/MultiplayerSpawner
+@onready var remote_transform_3d: RemoteTransform3D = $Elevator/RemoteTransform3D
 
 var access_light_material
 var access_light_color = Color("ff0000"):
@@ -18,10 +20,15 @@ var is_open = false
 var players_sensed = []
 
 func _ready() -> void:
-	$Players/MultiplayerSpawner.spawn_function = MultiplayerManager._spawn_player
+	multiplayer_spawner.spawn_function = MultiplayerManager._spawn_player
 	access_light_material = access_light_mesh.get_active_material(0)
 	access_light_mesh.set_surface_override_material(0, access_light_material)
 	_set_keypad_color("red")
+	while $Players.get_child_count() == 1:
+		await get_tree().process_frame
+	#$Players.reparent($Elevator)
+	$Elevator/AnimationPlayer.play("Elevator Start")
+	
 
 func _on_door_body_entered(body: Node3D) -> void:
 	players_sensed.append(body)
@@ -44,3 +51,8 @@ func _set_keypad_color(color):
 	elif color == "green":
 		access_light_material.emission = Color(0.0, 1.686, 0.0)
 		access_light_color = Color("00ff00")
+
+
+func _on_animation_player_animation_finished(_anim_name: StringName) -> void:
+	#$Elevator/Players.reparent($".")
+	remote_transform_3d.queue_free()
